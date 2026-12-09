@@ -1,0 +1,75 @@
+# PHP 8.5 + Oracle Instant Client base image (pilot: sweepup).
+# Same contents as the 7.4 Dockerfile, on current PHP (8.5: newest release all needed extensions support as stable;
+# phpredis is not stable on 8.6 yet). Brand repos opt in with
+# `FROM ghcr.io/the-cfox/php85-oracle-base:latest`; php74-oracle-base is unchanged.
+FROM php:8.5-apache@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
+
+# --- system dependencies (Debian trixie ships libaio as libaio1t64) ---
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libaio1t64 \
+        unzip \
+        curl \
+        libzip-dev \
+        libicu-dev \
+        libpng-dev \
+        libjpeg62-turbo-dev \
+        libonig-dev \
+        libxml2-dev \
+    && ln -sf /usr/lib/x86_64-linux-gnu/libaio.so.1t64 /usr/lib/x86_64-linux-gnu/libaio.so.1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- PHP extensions (pdo, xml and opcache are built into 8.5) ---
+RUN docker-php-ext-configure gd --with-jpeg \
+    && docker-php-ext-install -j"$(nproc)" \
+        mysqli \
+        pdo_mysql \
+        intl \
+        zip \
+        gd \
+        mbstring \
+        sockets
+
+# --- Redis (phpredis) --- Build from the PECL tarball.
+ARG PHPREDIS_VERSION=6.3.0
+RUN docker-php-source extract \
+    && mkdir -p /usr/src/php/ext/redis \
+    && curl -fsSL "https://pecl.php.net/get/redis-${PHPREDIS_VERSION}.tgz" | tar xz -C /usr/src/php/ext/redis --strip-components=1 \
+    && docker-php-ext-install -j"$(nproc)" redis \
+    && docker-php-source delete
+
+# --- Oracle Instant Client 19.26 (matches the 19c databases) + oci8 from PECL ---
+ARG ORACLE_CLIENT_VERSION=19.26.0.0.0
+ENV ORACLE_HOME=/opt/oracle/instantclient_19_26
+ENV LD_LIBRARY_PATH=$ORACLE_HOME
+
+RUN mkdir -p /opt/oracle \
+    && cd /opt/oracle \
+    && curl -sSL -o basic.zip "https://download.oracle.com/otn_software/linux/instantclient/1926000/instantclient-basiclite-linux.x64-${ORACLE_CLIENT_VERSION}dbru.zip" \
+    && curl -sSL -o sdk.zip   "https://download.oracle.com/otn_software/linux/instantclient/1926000/instantclient-sdk-linux.x64-${ORACLE_CLIENT_VERSION}dbru.zip" \
+    && unzip -oq basic.zip && unzip -oq sdk.zip \
+    && rm -f basic.zip sdk.zip \
+    && cd instantclient_19_26 \
+    && ln -sf libclntsh.so.19.1 libclntsh.so \
+    && ln -sf libocci.so.19.1 libocci.so \
+    && echo "$ORACLE_HOME" > /etc/ld.so.conf.d/oracle-instantclient.conf \
+    && ldconfig
+
+ARG OCI8_VERSION=3.4.1
+RUN docker-php-source extract \
+    && mkdir -p /usr/src/php/ext/oci8 \
+    && curl -fsSL "https://pecl.php.net/get/oci8-${OCI8_VERSION}.tgz" | tar xz -C /usr/src/php/ext/oci8 --strip-components=1 \
+    && docker-php-ext-configure oci8 --with-oci8=instantclient,$ORACLE_HOME \
+    && docker-php-ext-install -j"$(nproc)" oci8 \
+    && docker-php-source delete \
+    && php -m | grep -qx oci8 && php -m | grep -qx redis
+
+# --- Composer binary ---
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+# --- Production PHP defaults: no display_errors, deprecations not reported ---
+RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini \
+    && printf 'expose_php = Off\nerror_reporting = E_ALL & ~E_DEPRECATED\n' > /usr/local/etc/php/conf.d/zz-prod.ini
+
+# --- Oracle connection hygiene (same as the 7.4 image) ---
+RUN echo 'oci8.persistent_timeout = 60' > /usr/local/etc/php/conf.d/zz-oci8.ini \
+    && printf '<IfModule mpm_prefork_module>\n\tStartServers 3\n\tMinSpareServers 2\n\tMaxSpareServers 5\n\tMaxRequestWorkers 150\n\tMaxConnectionsPerChild 500\n</IfModule>\n' > /etc/apache2/mods-available/mpm_prefork.conf

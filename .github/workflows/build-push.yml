@@ -3,6 +3,7 @@ name: Build and push base image to GHCR
 on:
   push:
     branches: [main]
+    paths: [Dockerfile, .github/workflows/build-push.yml]
   workflow_dispatch: {}
 
 env:

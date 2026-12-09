@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libjpeg62-turbo-dev \
         libonig-dev \
         libxml2-dev \
+        libgmp-dev \
     && ln -sf /usr/lib/x86_64-linux-gnu/libaio.so.1t64 /usr/lib/x86_64-linux-gnu/libaio.so.1 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -27,7 +28,8 @@ RUN docker-php-ext-configure gd --with-jpeg \
         zip \
         gd \
         mbstring \
-        sockets
+        sockets \
+        gmp
 
 # --- Redis (phpredis) --- Build from the PECL tarball.
 ARG PHPREDIS_VERSION=6.3.0

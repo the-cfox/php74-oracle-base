@@ -1,17 +1,17 @@
-name: Build and push PHP 8.6 base image to GHCR
+name: Build and push PHP 8.5 base image to GHCR
 
 on:
   push:
     branches: [main]
-    paths: [Dockerfile.php86, .github/workflows/build-push-php86.yml]
+    paths: [Dockerfile.php85, .github/workflows/build-push-php85.yml]
   pull_request:
-    paths: [Dockerfile.php86, .github/workflows/build-push-php86.yml]
+    paths: [Dockerfile.php85, .github/workflows/build-push-php85.yml]
   workflow_dispatch: {}
 
 env:
   REGISTRY: ghcr.io
   OWNER: the-cfox
-  IMAGE_NAME: php86-oracle-base
+  IMAGE_NAME: php85-oracle-base
 
 jobs:
   build:
@@ -38,7 +38,7 @@ jobs:
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
-          file: Dockerfile.php86
+          file: Dockerfile.php85
           push: ${{ github.event_name != 'pull_request' }}
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.IMAGE_NAME }}:latest

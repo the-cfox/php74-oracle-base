@@ -7,6 +7,13 @@ FROM php:7.4-apache
 # `FROM ghcr.io/the-cfox/php74-oracle-base:latest` and only adds its
 # app-specific composer install / file copy / vhost steps.
 
+# --- Debian security updates ---
+# The php:7.4 image is from November 2022 and Debian 11 is end of life: its last security updates (September 2026) are complete
+# only on archive.debian.org, whose Release files are past their Valid-Until date.
+RUN sed -i -e 's#http://deb.debian.org/#http://archive.debian.org/#' /etc/apt/sources.list \
+    && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive \
+    && apt-get update && apt-get -y upgrade
+
 # --- sistem zavisnosti ---
 RUN apt-get update && apt-get install -y \
         libaio1 \

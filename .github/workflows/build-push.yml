@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths: [Dockerfile, .github/workflows/build-push.yml]
+  # From a branch: builds and pushes only the commit tag, never :latest (every brand builds on :latest).
   workflow_dispatch: {}
 
 env:
@@ -37,10 +38,10 @@ jobs:
           context: .
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.IMAGE_NAME }}:latest
+            ${{ github.ref == 'refs/heads/main' && format('{0}/{1}/{2}:latest', env.REGISTRY, env.OWNER, env.IMAGE_NAME) || '' }}
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
           cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.IMAGE_NAME }}:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.IMAGE_NAME }}:buildcache,mode=max
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=registry,ref={0}/{1}/{2}:buildcache,mode=max', env.REGISTRY, env.OWNER, env.IMAGE_NAME) || '' }}
 
   notify:
     needs: [build]

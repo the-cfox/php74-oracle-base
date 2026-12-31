@@ -4,6 +4,9 @@
 # `FROM ghcr.io/the-cfox/php85-oracle-base:latest`; php74-oracle-base is unchanged.
 FROM php:8.5-apache@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
 
+# Security updates newer than the pinned PHP image.
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
+
 # --- system dependencies (Debian trixie ships libaio as libaio1t64) ---
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libaio1t64 \
